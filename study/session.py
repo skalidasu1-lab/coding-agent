@@ -12,18 +12,23 @@ from study.tasks import grade
 
 
 def run_task_session(client, model, task, policy, clarity, student, participant_id="",
-                     position=0, temperature=0, keep_dir=None, clock=time.time) -> dict:
-    """Run one task with one student and return a record for the log."""
+                     position=0, temperature=0, keep_dir=None, clock=time.time,
+                     variant="default") -> dict:
+    """Run one task with one student and return a record for the log.
+
+    Free-choice tasks (task['free']) have no hidden tests: the participant rates
+    how well the result matched what they wanted."""
+    free = bool(task.get("free"))
     started = clock()
     started_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
-    messages = [{"role": "system", "content": build_system_prompt(policy)}]
+    messages = [{"role": "system", "content": build_system_prompt(policy, free=free, variant=variant)}]
     tools = tools_for_policy(policy)
     max_questions = max_questions_for_policy(policy)
 
     prompts: list[str] = []
     questions: list[dict] = []
     per_round: list[dict] = []
-    tool_log: list[dict] = [] 
+    tool_log: list[dict] = []
     round_cap_hits = 0
     prompt_tokens = completion_tokens = rounds = 0
     final_text = None
@@ -77,21 +82,30 @@ def run_task_session(client, model, task, policy, clarity, student, participant_
                 break
             prompt = follow_up
 
-        result = grade(task["id"], project)
+        if free:
+            result = {"passed": None, "score": None, "ran": 0}
+        else:
+            result = grade(task["id"], project)
         if keep_dir:
             shutil.copytree(project, keep_dir, dirs_exist_ok=True,
                             ignore=shutil.ignore_patterns("__pycache__"))
 
     wall_seconds = round(clock() - started, 1)
+    self_rating = None
+    if free and failure is None and hasattr(student, "self_assessment"):
+        self_rating = student.self_assessment()
     rating = None if failure else student.rating()
 
     return {
         "participant_id": participant_id,
         "position": position,
         "task_id": task["id"],
+        "free_form": free,
         "policy": policy.value,
-        "clarity": clarity.value,
+        "policy_variant": variant,
+        "clarity": clarity.value if clarity is not None else None,
         "model": model,
+        "served_models": sorted({r["served_model"] for r in per_round if r.get("served_model")}),
         "temperature": temperature,
         "started_at": started_at,
         "wall_seconds": wall_seconds,
@@ -112,6 +126,7 @@ def run_task_session(client, model, task, policy, clarity, student, participant_
         "passed": result["passed"],
         "score": result["score"],
         "tests_ran": result["ran"],
+        "self_rating": self_rating,
         "rating": rating,
         "program_runs": getattr(student, "program_runs", None),
         "tool_log": tool_log,

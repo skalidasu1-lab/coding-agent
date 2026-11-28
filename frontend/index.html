@@ -83,13 +83,14 @@ function addEvent(event) {
     case "task":
       node = el("div", "card");
       node.appendChild(el("strong", "", "Task: " + event.title));
-      node.appendChild(el("p", "", "What you want: " + event.intent));
+      if (event.intent) { node.appendChild(el("p", "", "What you want: " + event.intent)); }
       node.appendChild(el("p", "note", event.instruction));
       break;
     case "user": node = el("div", "bubble user", event.text); break;
     case "assistant": node = el("div", "bubble assistant", event.text); break;
     case "question": node = el("div", "bubble question", "The assistant asks: " + event.text); break;
     case "output": node = el("pre", "", event.text); break;
+    case "self_assessment": node = el("div", "note", "How well does the final program do what you wanted? (1 = not at all, 5 = exactly)"); break;
     case "rating": node = el("div", "note", "How satisfied are you with the result? (1 = not at all, 5 = very)"); break;
     case "technical": node = el("div", "error", event.text); break;
     case "finished": node = el("div", "card", "All tasks are done. Please complete the post-survey and enter your participant ID."); break;
@@ -127,8 +128,8 @@ function showControls(waiting, finished) {
     box.appendChild(button("Try the program", () => send("run", args.value)));
     box.appendChild(button("List files", () => send("files", "")));
     box.appendChild(button("It does what I wanted (done)", () => send("done", "")));
-  } else if (key === "rating") {
-    for (let i = 1; i <= 5; i++) { box.appendChild(button(String(i), () => send("rating", "", i))); }
+  } else if (key === "rating" || key === "selfrating") {
+    for (let i = 1; i <= 5; i++) { box.appendChild(button(String(i), () => send(key, "", i))); }
   } else if (key === "technical") {
     box.appendChild(el("p", "note", "Experimenter only:"));
     box.appendChild(button("Retry this task", () => send("retry", "")));

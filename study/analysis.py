@@ -30,6 +30,8 @@ def frame_from_records(records: list[dict], arm: str = "human"):
     df = pd.DataFrame(records)
     if df.empty:
         return df, 0
+    if "free_form" in df:
+        df = df[~df["free_form"].fillna(False).astype(bool)]
     excluded = int(df["technical_failure"].sum())
     df = df[~df["technical_failure"]].copy()
     if "repeat" not in df:

@@ -46,3 +46,18 @@ def assignment(participant_index: int) -> list[tuple[int, Policy, Clarity]]:
         policy, clarity = CELLS[row[position]]
         result.append((position, policy, clarity))
     return result
+
+QUESTION_COST_TOKENS = 2000   # replace with the pilot median cost of one extra round
+REWORK_COST_TOKENS = 7000     # replace with the pilot median cost of a wrong first attempt
+
+FREE_TASKS_PER_PARTICIPANT = 3
+FREE_FIRST_POSITION = 6  # positions 0 to 5 are the fixed tasks
+
+
+def free_assignment(participant_index: int) -> list[tuple[int, Policy]]:
+    """The free-choice block: each policy exactly once, in one of the 6 possible orders."""
+    from itertools import permutations
+
+    orders = list(permutations(list(Policy)))
+    order = orders[participant_index % len(orders)]
+    return [(FREE_FIRST_POSITION + i, policy) for i, policy in enumerate(order)]

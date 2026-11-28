@@ -103,3 +103,15 @@ def grade(task_id: str, project_dir: str) -> dict:
         "failed": failed,
         "timeout": False,
     }
+
+
+def free_task(position: int) -> dict:
+    """A free-choice task: the participant decides what to ask for. There are no
+    hidden tests, so success is judged by the participant and by raters afterwards."""
+    return {
+        "id": f"free{position - 5}",
+        "title": "Your own idea",
+        "free": True,
+        "intent": None,
+        "ambiguities": [],
+    }

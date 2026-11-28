@@ -6,14 +6,22 @@ from study.terminal_student import CLARITY_INSTRUCTIONS, TerminalStudent
 
 MAX_TEXT_LENGTH = 4000
 
+FREE_INSTRUCTION = (
+    "Think of a small program you would like, for example a text-based tool or a simple game. "
+    "Ask the assistant for it in your own words, the way you normally would. "
+    "The assistant tests programs in a text-only environment: no windows, sound or keyboard."
+)
+
 ALLOWED = {
     "prompt": {"prompt"},
     "answer": {"answer"},
     "review": {"prompt", "run", "files", "done"},
+    "selfrating": {"selfrating"},
     "rating": {"rating"},
     "technical": {"retry", "skip"},
 }
 TEXT_KINDS = {"prompt", "answer"}
+RATING_KINDS = {"rating", "selfrating"}
 
 
 class SessionCancelled(BaseException):
@@ -56,7 +64,7 @@ class WebStudent:
                 return "invalid"
             if kind == "run" and len(text) > 200:
                 return "invalid"
-            if kind == "rating" and rating not in (1, 2, 3, 4, 5):
+            if kind in RATING_KINDS and rating not in (1, 2, 3, 4, 5):
                 return "invalid"
             self.waiting = None
         self.inbox.put({"kind": kind, "text": text, "rating": rating})
@@ -77,8 +85,12 @@ class WebStudent:
     # --- the interface that run_task_session expects from a student ---
 
     def first_prompt(self, task, clarity):
-        self.emit("task", title=task["title"], intent=task["intent"],
-                  instruction=CLARITY_INSTRUCTIONS[clarity])
+        if task.get("free"):
+            self.emit("task", title=task["title"], free=True, intent=None,
+                      instruction=FREE_INSTRUCTION)
+        else:
+            self.emit("task", title=task["title"], free=False, intent=task["intent"],
+                      instruction=CLARITY_INSTRUCTIONS[clarity])
         text = self._wait("prompt")["text"]
         self.emit("user", text=text)
         return text
@@ -103,6 +115,10 @@ class WebStudent:
             else:
                 self.emit("user", text=reply["text"])
                 return reply["text"]
+
+    def self_assessment(self):
+        self.emit("self_assessment")
+        return self._wait("selfrating")["rating"]
 
     def rating(self):
         self.emit("rating")
